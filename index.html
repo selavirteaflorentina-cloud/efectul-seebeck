@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efectul Seebeck. Etalonarea unui termocuplu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f1ea; --panel:#fffdf8; --ink:#1f2328; --muted:#646a73; --line:#d9d3c5;
+  --accent:#b8461b; --heat:#c0392b; --cool:#1f6fb2; --theory:#7a7f87; --ok:#2e7d4f;
+  --mono:'IBM Plex Mono',ui-monospace,monospace; --sans:'IBM Plex Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+header{padding:18px 24px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.2px}
+header p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+main{display:grid;grid-template-columns:minmax(420px,1.05fr) minmax(380px,1fr);gap:16px;padding:16px 24px 28px;max-width:1500px;margin:0 auto}
+@media (max-width:980px){main{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+svg{display:block;width:100%;height:auto}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.controls label.t{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px;font-weight:500}
+select,button,input[type=number]{font-family:var(--sans);font-size:14px}
+select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:6px 6px;cursor:pointer;color:var(--ink);font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:#fff}
+.btn{border:1px solid var(--ink);background:#fff;color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:500}
+.btn:hover{background:#f0ece2}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#9c3b16}
+.btn.power{min-width:120px}
+.btn.power.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.ro{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.ro .k{font-size:11.5px;color:var(--muted)}
+.ro .v{font-family:var(--mono);font-size:17px;font-weight:600}
+.span2{grid-column:span 2}
+.note{font-size:12.5px;color:var(--muted)}
+.warn{color:var(--heat);font-weight:600}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:13px}
+th,td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+th{font-family:var(--sans);font-size:12px;background:#f3efe5;font-weight:600}
+td.h{color:var(--heat)} td.c{color:var(--cool)}
+.tablewrap{max-height:330px;overflow:auto}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 12px;cursor:pointer;font-size:13px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+canvas{width:100%;height:340px;display:block;background:#fff;border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin-top:6px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.check{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+#results{display:none;margin-top:10px;font-size:13.5px}
+#results.show{display:block}
+#results table td{text-align:left}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:.95}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+details p, details li{font-size:13.5px}
+textarea{width:100%;height:110px;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:6px;padding:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lucrarea 4: Studiul efectului Seebeck. Etalonarea unui termocuplu</h1>
+  <p>Fizică 1 · Cuptor C alimentat prin autotransformator · termometru T · termocuplu Tc · milivoltmetru mV (Fig. 3 și Fig. 4 din îndrumar)</p>
+</header>
+
+<main>
+<div class="col">
+  <!-- APARAT -->
+  <section class="card">
+    <h2>Dispozitivul experimental</h2>
+    <svg id="app" viewBox="0 0 640 430" aria-label="Montaj experimental">
+      <defs>
+        <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="10" height="10" fill="#e9e2d2"/>
+          <line x1="0" y1="0" x2="0" y2="10" stroke="#9b8f78" stroke-width="1.3"/>
+        </pattern>
+        <radialGradient id="glow" cx="50%" cy="60%" r="60%">
+          <stop offset="0%" stop-color="#ff7a2a" stop-opacity="1"/>
+          <stop offset="100%" stop-color="#ff7a2a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- cuptor -->
+      <text x="40" y="58" font-size="16" font-weight="700" fill="#1f2328">C</text>
+      <rect x="60" y="70" width="290" height="230" fill="url(#hatch)" stroke="#1f2328" stroke-width="2"/>
+      <rect id="glowRect" x="60" y="70" width="290" height="230" fill="url(#glow)" opacity="0"/>
+      <!-- canal termometru -->
+      <rect x="165" y="62" width="40" height="78" fill="#fffdf8" stroke="#1f2328" stroke-width="2"/>
+      <!-- canal termocuplu -->
+      <rect x="110" y="150" width="240" height="36" fill="#fffdf8" stroke="#1f2328" stroke-width="2"/>
+      <!-- canal rezistență -->
+      <rect x="110" y="205" width="240" height="55" fill="#fffdf8" stroke="#1f2328" stroke-width="2"/>
+      <polyline id="coil" points="125,250 140,218 155,250 170,218 185,250 200,218 215,250 230,218 245,250 260,218 275,250 290,218 305,250 320,218 335,250" fill="none" stroke="#555" stroke-width="3" stroke-linejoin="round"/>
+
+      <!-- termometru -->
+      <rect x="176" y="8" width="18" height="118" rx="9" fill="#fff" stroke="#1f2328" stroke-width="1.6"/>
+      <circle cx="185" cy="122" r="12" fill="#b3261e" stroke="#1f2328" stroke-width="1.6"/>
+      <rect id="thermoCol" x="181" y="60" width="8" height="60" fill="#b3261e"/>
+      <rect x="196" y="8" width="30" height="112" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+      <text x="232" y="22" font-size="15" font-weight="700">T</text>
+      <g id="thermoTicks"></g>
+
+      <!-- termocuplu -->
+      <path d="M128 166 L350 160 L430 160" stroke="#8a1c1c" stroke-width="4" fill="none"/>
+      <path d="M128 170 L350 176 L430 176" stroke="#1d4e89" stroke-width="4" fill="none"/>
+      <circle id="hotJ" cx="128" cy="168" r="5" fill="#1f2328"/>
+      <text x="358" y="150" font-size="14" font-weight="700">Tc</text>
+      <text id="wireA" x="380" y="150" font-size="11" fill="#646a73">cromel / alumel</text>
+
+      <!-- sudura rece -->
+      <g id="coldBox">
+        <rect x="420" y="190" width="70" height="80" rx="4" fill="#eaf3fb" stroke="#1f2328" stroke-width="1.6"/>
+        <g id="ice">
+          <rect x="430" y="214" width="14" height="12" fill="#fff" stroke="#8fb6d8" transform="rotate(12 437 220)"/>
+          <rect x="455" y="226" width="14" height="12" fill="#fff" stroke="#8fb6d8" transform="rotate(-10 462 232)"/>
+          <rect x="438" y="244" width="14" height="12" fill="#fff" stroke="#8fb6d8" transform="rotate(5 445 250)"/>
+          <rect x="465" y="248" width="12" height="11" fill="#fff" stroke="#8fb6d8"/>
+        </g>
+        <text id="coldLabel" x="455" y="286" font-size="11" text-anchor="middle" fill="#646a73">gheață + apă, 0 °C</text>
+      </g>
+      <path d="M430 160 L445 160 L445 230" stroke="#8a1c1c" stroke-width="3" fill="none"/>
+      <path d="M430 176 L465 176 L465 230" stroke="#1d4e89" stroke-width="3" fill="none"/>
+      <circle cx="445" cy="232" r="3.5" fill="#1f2328"/><circle cx="465" cy="232" r="3.5" fill="#1f2328"/>
+      <text x="455" y="208" font-size="11" text-anchor="middle" fill="#1f2328">T₀</text>
+      <!-- cupru spre mV -->
+      <path id="cuL" d="M445 232 L445 300 L520 300 L520 150" stroke="#b87333" stroke-width="2.5" fill="none"/>
+      <path id="cuR" d="M465 232 L465 290 L590 290 L590 150" stroke="#b87333" stroke-width="2.5" fill="none"/>
+
+      <!-- milivoltmetru -->
+      <text x="540" y="22" font-size="15" font-weight="700">mV</text>
+      <rect x="480" y="30" width="150" height="120" rx="8" fill="#f7f5ef" stroke="#1f2328" stroke-width="2"/>
+      <rect x="492" y="40" width="126" height="66" rx="4" fill="#fff" stroke="#1f2328" stroke-width="1"/>
+      <g id="meterScale"></g>
+      <line id="needle" x1="555" y1="102" x2="555" y2="50" stroke="#b3261e" stroke-width="2"/>
+      <circle cx="555" cy="102" r="3" fill="#1f2328"/>
+      <rect x="500" y="112" width="110" height="24" rx="3" fill="#1b2a1f"/>
+      <text id="digital" x="604" y="129" font-family="IBM Plex Mono" font-size="14" fill="#9cf2a5" text-anchor="end">0.000 mV</text>
+      <text id="rangeLbl" x="555" y="148" font-size="10" text-anchor="middle" fill="#646a73">domeniu 10 mV</text>
+      <circle cx="520" cy="150" r="4" fill="#b3261e"/><circle cx="590" cy="150" r="4" fill="#1f2328"/>
+      <text x="508" y="164" font-size="11" fill="#b3261e">+</text><text x="596" y="164" font-size="11">−</text>
+
+      <!-- autotransformator -->
+      <path d="M335 255 L360 255 L360 345" stroke="#1f2328" stroke-width="1.6" fill="none"/>
+      <path d="M125 255 L90 255 L90 345" stroke="#1f2328" stroke-width="1.6" fill="none" opacity="0"/>
+      <rect x="110" y="345" width="260" height="22" fill="#fff" stroke="#1f2328" stroke-width="1.6"/>
+      <polygon id="slider" points="200,330 210,330 205,342" fill="#1f2328"/>
+      <line id="sliderLine" x1="205" y1="320" x2="205" y2="342" stroke="#1f2328" stroke-width="1.6"/>
+      <path id="sliderWire" d="M110 255 L80 255 L80 320 L205 320" stroke="#1f2328" stroke-width="1.6" fill="none"/>
+      <path d="M110 356 L60 356 L60 410 L210 410" stroke="#1f2328" stroke-width="1.6" fill="none"/>
+      <path d="M370 356 L420 356 L420 410 L270 410" stroke="#1f2328" stroke-width="1.6" fill="none"/>
+      <path d="M215 410 q8 -12 16 0 t16 0 t16 0" stroke="#1f2328" stroke-width="1.8" fill="none"/>
+      <text x="240" y="397" font-size="13" font-weight="700" text-anchor="middle">220 V ~</text>
+      <text id="vLabel" x="372" y="332" font-size="12" fill="#646a73">U = 0 V</text>
+      <text x="428" y="372" font-size="11" fill="#646a73">autotransformator</text>
+      <circle id="pwrLed" cx="440" cy="410" r="6" fill="#bbb" stroke="#1f2328"/>
+    </svg>
+
+    <div class="readouts">
+      <div class="ro"><div class="k">Timp simulat</div><div class="v" id="roTime">00:00</div></div>
+      <div class="ro"><div class="k">Termometru T</div><div class="v" id="roT">20.0 °C</div></div>
+      <div class="ro"><div class="k">t.t.e.m. E</div><div class="v" id="roE">0.00 mV</div></div>
+      <div class="ro"><div class="k">Faza</div><div class="v" id="roPhase" style="font-size:15px">repaus</div></div>
+    </div>
+    <p class="note" id="warnLine" style="margin:8px 0 0"></p>
+  </section>
+
+  <!-- COMENZI -->
+  <section class="card">
+    <h2>Comenzi</h2>
+    <div class="controls">
+      <div>
+        <label class="t" for="tcSel">Termocuplu</label>
+        <select id="tcSel">
+          <option value="K">Cromel – alumel (tip K)</option>
+          <option value="FeCo">Fe – constantan (tip J)</option>
+          <option value="CuCo">Cu – constantan (tip T)</option>
+          <option value="CuFe">Cu – Fe</option>
+          <option value="PtRh">PtRh(10%) – Pt (tip S)</option>
+        </select>
+      </div>
+      <div>
+        <label class="t">Sudura rece (Fig. 3)</label>
+        <div class="seg" id="coldSeg">
+          <button data-v="ice" class="on">(a) gheață, 0 °C</button>
+          <button data-v="room">(b) camera, 20 °C</button>
+        </div>
+      </div>
+      <div class="span2">
+        <label class="t" for="volt">Autotransformator — tensiunea pe rezistența cuptorului: <b id="voltVal">0 V</b></label>
+        <input type="range" id="volt" min="0" max="220" step="5" value="0">
+      </div>
+      <div>
+        <label class="t">Alimentare cuptor</label>
+        <button class="btn power" id="pwr">Oprit</button>
+      </div>
+      <div>
+        <label class="t">Viteza simulării</label>
+        <div class="seg" id="speedSeg">
+          <button data-v="1">1×</button><button data-v="5">5×</button><button data-v="20" class="on">20×</button><button data-v="60">60×</button>
+        </div>
+      </div>
+      <div>
+        <label class="t">Domeniul milivoltmetrului</label>
+        <div class="seg" id="rangeSeg">
+          <button data-v="2">2 mV</button><button data-v="5">5 mV</button><button data-v="10" class="on">10 mV</button><button data-v="20">20 mV</button>
+        </div>
+      </div>
+      <div>
+        <label class="t">Legarea firelor la mV</label>
+        <div class="seg" id="polSeg">
+          <button data-v="0" class="on">Normal</button>
+          <button data-v="1">Inversat</button>
+        </div>
+      </div>
+      <div class="span2 row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px">
+        <div class="row">
+          <button class="btn primary" id="readBtn">Citește valorile (T, E)</button>
+          <button class="btn" id="undoBtn">Șterge ultima citire</button>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="autoChk"> citire automată din</label>
+          <select id="stepSel" style="width:auto"><option value="20">20 în 20 °C</option><option value="10">10 în 10 °C</option></select>
+        </div>
+      </div>
+      <div class="span2 row">
+        <button class="btn" id="resetBtn">Reia experimentul</button>
+        <span class="note">Citirile din timpul încălzirii intră în coloana „încălzire”; după oprirea alimentării, în coloana „răcire”.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Modul de lucru (după îndrumar)</summary>
+      <ol>
+        <li>Alege termocuplul (implicit cromel-alumel) și varianta de montaj a sudurii reci.</li>
+        <li>Verifică polaritatea: la încălzire, acul milivoltmetrului trebuie să devieze spre dreapta. Dacă deviază spre stânga, la „Legarea firelor la mV” alege cealaltă poziție.</li>
+        <li>Fixează tensiunea autotransformatorului (de ex. 200–220 V; sub ~180 V cuptorul nu mai atinge 200 °C) și pornește alimentarea cuptorului.</li>
+        <li>Citește t.t.e.m. din 20 în 20 °C, de la temperatura inițială până la 200 °C (apăsă „Citește valorile” când termometrul trece printr-o valoare rotundă).</li>
+        <li>La 200 °C întrerupe alimentarea. Observă că temperatura mai crește puțin (inerția termică), apoi scade.</li>
+        <li>Repetă citirile la răcire, până când cuptorul revine la temperatura inițială (ultima citire se face în jur de 21 °C, deoarece cuptorul se apropie foarte lent de temperatura camerei).</li>
+        <li>Trasează curbele E = f(T) la încălzire și la răcire, calculează sensibilitatea și compară cu Tabelul 1.</li>
+      </ol>
+      <p class="note">Modelul: E(θ) = aθ + (b/2)θ², cu θ în °C. Pentru termocuplurile din Tabelul 1, a = a₁ − a₂ și b = b₁ − b₂. Pentru cromel-alumel s-a folosit o aproximare pătratică a tabelelor standard. Fiecare termocuplu virtual are o mică abatere individuală de etalonare, ca un termocuplu real.</p>
+    </details>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card">
+    <h2>Tabel pentru prelucrarea datelor experimentale</h2>
+    <div class="tablewrap">
+      <table id="dataTbl">
+        <thead><tr><th>Nr. det.</th><th>T (°C)<br>încălzire</th><th>E (mV)<br>încălzire</th><th>T (°C)<br>răcire</th><th>E (mV)<br>răcire</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="copyBtn">Copiază datele (pentru Excel)</button>
+      <span class="note" id="countLbl">0 citiri</span>
+    </div>
+    <textarea id="csvBox" readonly style="display:none;margin-top:8px"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Grafice</h2>
+    <div class="tabs" id="chartTabs">
+      <button data-v="E" class="on">Curba de etalonare E = f(T)</button>
+      <button data-v="phi">Sensibilitatea φ = f(T)</button>
+    </div>
+    <canvas id="chart"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="check"><input type="checkbox" id="theoryChk"> curba teoretică (Tabelul 1)</label>
+      <label class="check"><input type="checkbox" id="fitChk"> dreapta de regresie</label>
+      <label class="check"><input type="checkbox" id="resChk"> arată calculele (pentru verificare)</label>
+    </div>
+    <div id="results"></div>
+  </section>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+// ---------- Date fizice ----------
+// a [µV/°C], b [µV/°C²];  E(θ) = aθ + b θ²/2  (µV), θ în °C față de 0 °C
+const TC = {
+  K:    {name:"Cromel – alumel (tip K)", a:41.23, b:-0.0054, wires:"cromel / alumel", c1:"#8a1c1c", c2:"#1d4e89", valid:[-200,1370], src:"aproximare tabele standard tip K"},
+  FeCo: {name:"Fe – constantan", a:16.6-(-31.1), b:-0.03-(-0.089), wires:"fier / constantan", c1:"#555", c2:"#9a8a3a", valid:[0,300], src:"Tabelul 1"},
+  CuCo: {name:"Cu – constantan", a:2.76-(-31.1), b:0.012-(-0.089), wires:"cupru / constantan", c1:"#b87333", c2:"#9a8a3a", valid:[0,300], src:"Tabelul 1"},
+  CuFe: {name:"Cu – Fe", a:2.76-16.6, b:0.012-(-0.03), wires:"cupru / fier", c1:"#b87333", c2:"#555", valid:[0,300], src:"Tabelul 1"},
+  PtRh: {name:"PtRh – Pt", a:3.98-(-3.04), b:-0.022-(-0.032), wires:"Pt-Rh / Pt", c1:"#9aa3ad", c2:"#cfd5db", valid:[0,300], src:"Tabelul 1"}
+};
+const T_ROOM = 20;
+// model termic (2 noduri): rezistență + cuptor
+const P_MAX = 1000, R_HEAT = 220*220/P_MAX;    // W, Ω
+const C_H = 250, K_HC = 12, C_F = 1500, H_LOSS = 3.0; // J/K, W/K
+const TAU_TC = 5, TAU_TH = 12;  // constante de timp senzori (s)
+
+function rnd(){return Math.random()*2-1}
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+
+const S = {
+  tc:"K", cold:"ice", V:0, on:false, speed:20, range:10, rev:false,
+  t:0, Th:T_ROOM, T:T_ROOM, Ttc:T_ROOM, Tth:T_ROOM, heated:false,
+  dev:{}, heat:[], cool:[], auto:false, step:20, lastMark:null, chart:"E",
+  Emeas:0, peak:T_ROOM
+};
+function newDeviation(){ for(const k in TC) S.dev[k] = 1 + 0.02*rnd(); }
+newDeviation();
+
+function Eth(theta, tc){ const p=TC[tc]; return (p.a*theta + p.b*theta*theta/2)/1000; } // mV
+function T0(){ return S.cold==="ice"?0:T_ROOM; }
+function Etrue(){ return S.dev[S.tc]*(Eth(S.Ttc,S.tc) - Eth(T0(),S.tc)) * (S.rev?-1:1); }
+function decimals(){ return S.tc==="PtRh"?3:2; }
+
+// ---------- Simulare ----------
+function step(dt){
+  const P = S.on ? S.V*S.V/R_HEAT : 0;
+  const q = K_HC*(S.Th - S.T);
+  S.Th += dt*(P - q)/C_H;
+  S.T  += dt*(q - H_LOSS*(S.T - T_ROOM))/C_F;
+  S.Ttc += dt*(S.T - S.Ttc)/TAU_TC;
+  S.Tth += dt*(S.T - S.Tth)/TAU_TH;
+  S.t += dt;
+  if(S.Tth > S.peak) S.peak = S.Tth;
+}
+function phase(){
+  if(S.on && S.V>0) return "heat";
+  if(S.heated) return "cool";
+  return "idle";
+}
+
+// ---------- Citiri ----------
+function noisyE(){ return Etrue() + 0.004*gauss()*(S.tc==="PtRh"?0.25:1); }
+function record(auto){
+  const ph = phase();
+  if(ph==="idle"){ toast("Pornește întâi alimentarea cuptorului."); return; }
+  const d = decimals();
+  const Tread = Math.round(S.Tth*10)/10;
+  const Eread = +noisyE().toFixed(d);
+  const arr = ph==="heat"?S.heat:S.cool;
+  arr.push({T:Tread, E:Eread, t:S.t});
+  renderTable(); drawChart();
+  if(!auto) toast(`Înregistrat (${ph==="heat"?"încălzire":"răcire"}): T = ${Tread.toFixed(1)} °C, E = ${Eread.toFixed(d)} mV`);
+}
+function autoCheck(){
+  if(!S.auto) return;
+  const ph = phase(); if(ph==="idle") return;
+  const st = S.step;
+  if(ph==="heat"){
+    const m = Math.floor(S.Tth/st)*st;
+    if(S.lastMark===null || S.lastMark.ph!=="heat"){ S.lastMark={ph:"heat",m:m}; if(S.heat.length===0) record(true); return; }
+    if(m > S.lastMark.m){ S.lastMark.m=m; record(true); }
+  } else {
+    const m = Math.ceil(S.Tth/st)*st;
+    if(S.lastMark===null || S.lastMark.ph!=="cool"){ S.lastMark={ph:"cool",m:m}; return; }
+    if(m < S.lastMark.m){ S.lastMark.m=m; record(true); }
+    // ultimul punct: cuptorul se apropie doar asimptotic de temperatura camerei,
+    // deci citim la ~1 °C deasupra ei (revenirea la valoarea inițială)
+    else if(S.lastMark.m > T_ROOM && S.lastMark.m - st <= T_ROOM && S.Tth <= T_ROOM + 1){ S.lastMark.m = T_ROOM; record(true); }
+  }
+}
+
+// ---------- Afișaj aparat ----------
+const $ = id=>document.getElementById(id);
+function buildStatic(){
+  // termometru 0..400 °C pe y 115..14
+  let g=""; for(let v=0; v<=400; v+=50){ const y=thermoY(v); g+=`<line x1="194" x2="${v%100?201:205}" y1="${y}" y2="${y}" stroke="#1f2328" stroke-width="1"/>`; if(v%100===0) g+=`<text x="208" y="${y+3}" font-size="8.5" fill="#646a73">${v}</text>`; }
+  $("thermoTicks").innerHTML=g;
+  buildScale();
+}
+function thermoY(v){ return 112 - v/400*98; }
+function buildScale(){
+  let g=""; const n=10;
+  for(let i=0;i<=n;i++){
+    const ang = (-50 + 100*i/n)*Math.PI/180;
+    const x1=555+52*Math.sin(ang), y1=102-52*Math.cos(ang), x2=555+(i%5?46:42)*Math.sin(ang), y2=102-(i%5?46:42)*Math.cos(ang);
+    g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1f2328" stroke-width="1"/>`;
+    if(i%5===0){ const xt=555+34*Math.sin(ang), yt=102-34*Math.cos(ang)+3; g+=`<text x="${xt}" y="${yt}" font-size="9" text-anchor="middle">${S.range*i/n}</text>`; }
+  }
+  $("meterScale").innerHTML=g; $("rangeLbl").textContent=`domeniu 0 … ${S.range} mV`;
+}
+function heatColor(T){ // 20..400
+  const f = Math.max(0,Math.min(1,(T-60)/340));
+  const r=Math.round(85+170*f), gg=Math.round(85+40*f*(1-f)*4*0.5), b=Math.round(85*(1-f));
+  return `rgb(${r},${gg},${b})`;
+}
+let Edisp = 0;
+function renderApparatus(){
+  const E = Etrue() + 0.002*gauss();
+  Edisp += (E-Edisp)*0.3;
+  const d=decimals();
+  $("digital").textContent = (Edisp>=0?" ":"")+Edisp.toFixed(d+1)+" mV";
+  let frac = Edisp/S.range; let over=false;
+  if(frac>1.04){frac=1.04;over=true} if(frac<-0.04){frac=-0.04;over=true}
+  const ang = (-50 + 100*frac)*Math.PI/180;
+  $("needle").setAttribute("x2", 555+50*Math.sin(ang)); $("needle").setAttribute("y2", 102-50*Math.cos(ang));
+  $("thermoCol").setAttribute("y", thermoY(Math.min(S.Tth,400))); $("thermoCol").setAttribute("height", 122-thermoY(Math.min(S.Tth,400)));
+  $("coil").setAttribute("stroke", heatColor(S.Th));
+  $("glowRect").setAttribute("opacity", Math.max(0,Math.min(.55,(S.T-40)/600)));
+  $("pwrLed").setAttribute("fill", S.on?"#2e7d4f":"#bbb");
+  const sx = 110 + 260*S.V/220;
+  $("slider").setAttribute("points", `${sx-5},330 ${sx+5},330 ${sx},342`);
+  $("sliderLine").setAttribute("x1",sx); $("sliderLine").setAttribute("x2",sx);
+  $("sliderWire").setAttribute("d", `M110 255 L80 255 L80 320 L${sx} 320`);
+  $("vLabel").textContent = `U = ${S.V} V`;
+  const mm=Math.floor(S.t/60), ss=Math.floor(S.t%60);
+  $("roTime").textContent = `${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+  $("roT").textContent = S.Tth.toFixed(1)+" °C";
+  $("roE").textContent = Edisp.toFixed(d)+" mV";
+  const ph=phase(); $("roPhase").textContent = ph==="heat"?"încălzire":ph==="cool"?"răcire":"repaus";
+  $("roPhase").style.color = ph==="heat"?"var(--heat)":ph==="cool"?"var(--cool)":"var(--ink)";
+  let w=[];
+  if(over) w.push(Edisp<0?"Acul deviază spre stânga: firele sunt legate invers. La „Legarea firelor la mV” alege cealaltă poziție.":"Acul a depășit capătul scalei: mărește domeniul milivoltmetrului.");
+  const p=TC[S.tc]; if(S.Tth>p.valid[1]) w.push(`Temperatura depășește domeniul de validitate al coeficienților (${p.valid[0]} … ${p.valid[1]} °C).`);
+  if(S.Tth>200 && S.on && S.tc==="K") w.push("Ai depășit 200 °C – conform modului de lucru, întrerupe alimentarea.");
+  $("warnLine").innerHTML = w.map(x=>`<span class="warn">⚠ ${x}</span>`).join("<br>");
+}
+
+// ---------- Tabel ----------
+function renderTable(){
+  const d=decimals(), n=Math.max(S.heat.length,S.cool.length);
+  let h="";
+  for(let i=0;i<Math.max(n,1);i++){
+    const a=S.heat[i], c=S.cool[i];
+    h+=`<tr><td>${i+1}</td><td class="h">${a?a.T.toFixed(1):""}</td><td class="h">${a?a.E.toFixed(d):""}</td><td class="c">${c?c.T.toFixed(1):""}</td><td class="c">${c?c.E.toFixed(d):""}</td></tr>`;
+  }
+  document.querySelector("#dataTbl tbody").innerHTML=h;
+  $("countLbl").textContent = `${S.heat.length} citiri la încălzire, ${S.cool.length} la răcire`;
+  const tw=document.querySelector(".tablewrap"); tw.scrollTop=tw.scrollHeight;
+  renderResults();
+}
+function csv(){
+  const d=decimals(); const n=Math.max(S.heat.length,S.cool.length);
+  let s=`Termocuplu\t${TC[S.tc].name}\nSudura rece T0 (°C)\t${T0()}\nNr\tT incalzire (°C)\tE incalzire (mV)\tT racire (°C)\tE racire (mV)\n`;
+  for(let i=0;i<n;i++){const a=S.heat[i],c=S.cool[i]; s+=`${i+1}\t${a?a.T.toFixed(1):""}\t${a?a.E.toFixed(d):""}\t${c?c.T.toFixed(1):""}\t${c?c.E.toFixed(d):""}\n`;}
+  return s.replace(/\./g,",").replace("Nr\t","Nr\t");
+}
+
+// ---------- Calcule ----------
+function linfit(pts){
+  const n=pts.length; if(n<2) return null;
+  let sx=0,sy=0,sxx=0,sxy=0,syy=0;
+  pts.forEach(p=>{sx+=p.T;sy+=p.E;sxx+=p.T*p.T;sxy+=p.T*p.E;syy+=p.E*p.E});
+  const den=n*sxx-sx*sx; if(Math.abs(den)<1e-9) return null;
+  const m=(n*sxy-sx*sy)/den, q=(sy-m*sx)/n;
+  const r=(n*sxy-sx*sy)/Math.sqrt(den*(n*syy-sy*sy));
+  return {m,q,r2:r*r};
+}
+function chordS(pts){
+  if(pts.length<2) return null;
+  let lo=pts[0],hi=pts[0]; pts.forEach(p=>{if(p.T<lo.T)lo=p; if(p.T>hi.T)hi=p});
+  if(hi.T-lo.T<1) return null;
+  return {S:(hi.E-lo.E)/(hi.T-lo.T), lo, hi};
+}
+function renderResults(){
+  const box=$("results"); if(!$("resChk").checked){box.classList.remove("show");return;}
+  box.classList.add("show");
+  const p=TC[S.tc];
+  const row=(lbl,pts)=>{
+    const c=chordS(pts), f=linfit(pts);
+    if(!c) return `<tr><td>${lbl}</td><td colspan="3">date insuficiente</td></tr>`;
+    return `<tr><td>${lbl}</td><td>${(c.S*1000).toFixed(2)} µV/°C</td><td>${f?(f.m*1000).toFixed(2)+" µV/°C":"–"}</td><td>${f?f.r2.toFixed(5):"–"}</td></tr>`;
+  };
+  const Tm = S.heat.length? (Math.min(...S.heat.map(x=>x.T))+Math.max(...S.heat.map(x=>x.T)))/2 : 110;
+  box.innerHTML = `<table><tr><th></th><th>S = ΔE/ΔT (capete)</th><th>panta regresiei</th><th>R²</th></tr>
+    ${row("Încălzire",S.heat)}${row("Răcire",S.cool)}</table>
+    <p class="note" style="margin-top:6px">Valori teoretice (${p.src}): a = ${p.a.toFixed(2)} µV/°C, b = ${p.b.toFixed(4)} µV/°C²; φ(θ) = a + bθ ⇒ φ(${Tm.toFixed(0)} °C) ≈ ${(p.a+p.b*Tm).toFixed(2)} µV/°C.
+    ${p.src==="Tabelul 1"?` Temperatura neutră θₙ = −a/b = ${(-p.a/p.b).toFixed(0)} °C; temperatura de inversiune θᵢ = −2a/b = ${(-2*p.a/p.b).toFixed(0)} °C.`:""}</p>`;
+}
+
+// ---------- Grafic ----------
+const cv=$("chart"); const ctx=cv.getContext("2d");
+function drawChart(){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const L=62,R=16,Tp=14,B=44, pw=W-L-R, ph=H-Tp-B;
+  const p=TC[S.tc], t0=T0(), d=decimals();
+  let series=[], lines=[];
+  const theory=$("theoryChk").checked, fit=$("fitChk").checked;
+  let xs=[], ys=[];
+  if(S.chart==="E"){
+    series=[{pts:S.heat.map(o=>[o.T,o.E]),col:getCss("--heat")},{pts:S.cool.map(o=>[o.T,o.E]),col:getCss("--cool")}];
+    if(theory){ const tp=[]; const tmax=Math.max(220,...S.heat.map(o=>o.T),...S.cool.map(o=>o.T)); for(let T=Math.min(t0,T_ROOM);T<=tmax;T+=2) tp.push([T,(Eth(T,S.tc)-Eth(t0,S.tc))*(S.rev?-1:1)]); lines.push({pts:tp,col:getCss("--theory"),dash:[6,4]}); }
+    if(fit){ [[S.heat,"--heat"],[S.cool,"--cool"]].forEach(([arr,c])=>{const f=linfit(arr); if(f){const a=Math.min(...arr.map(o=>o.T)), b=Math.max(...arr.map(o=>o.T)); lines.push({pts:[[a,f.m*a+f.q],[b,f.m*b+f.q]],col:getCss(c),dash:[2,3]});}}); }
+  } else {
+    const phi=arr=>{const s=[...arr].sort((u,v)=>u.T-v.T), o=[]; for(let i=1;i<s.length;i++){const dT=s[i].T-s[i-1].T; if(dT>2) o.push([(s[i].T+s[i-1].T)/2,1000*(s[i].E-s[i-1].E)/dT]);} return o;};
+    series=[{pts:phi(S.heat),col:getCss("--heat")},{pts:phi(S.cool),col:getCss("--cool")}];
+    if(theory){ const tp=[]; for(let T=0;T<=Math.max(220,S.peak+10);T+=2) tp.push([T,(p.a+p.b*T)*(S.rev?-1:1)]); lines.push({pts:tp,col:getCss("--theory"),dash:[6,4]}); }
+  }
+  series.forEach(s=>s.pts.forEach(q=>{xs.push(q[0]);ys.push(q[1])}));
+  lines.forEach(s=>s.pts.forEach(q=>{xs.push(q[0]);ys.push(q[1])}));
+  if(!xs.length){ xs=[0,220]; ys= S.chart==="E"?[0,Eth(220,S.tc)-Eth(t0,S.tc)]:[0,p.a*1.2]; }
+  let x0=Math.min(0,...xs), x1=Math.max(...xs), y0=Math.min(0,...ys), y1=Math.max(...ys);
+  if(S.chart==="phi"){ const pad=(y1-y0)*0.15||1; y0=Math.min(0,y0-pad); y1=y1+pad; }
+  const nx=nice(x0,x1,8), ny=nice(y0,y1,6);
+  x0=nx.lo;x1=nx.hi;y0=ny.lo;y1=ny.hi;
+  const X=v=>L+(v-x0)/(x1-x0)*pw, Y=v=>Tp+ph-(v-y0)/(y1-y0)*ph;
+  // grilă tip milimetric
+  ctx.lineWidth=1;
+  ctx.strokeStyle="#f1ebe0";
+  for(let v=x0; v<=x1+1e-9; v+=nx.step/5){ctx.beginPath();ctx.moveTo(X(v),Tp);ctx.lineTo(X(v),Tp+ph);ctx.stroke();}
+  for(let v=y0; v<=y1+1e-9; v+=ny.step/5){ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(L+pw,Y(v));ctx.stroke();}
+  ctx.strokeStyle="#e0d6c3";
+  ctx.fillStyle="#646a73"; ctx.font="11px IBM Plex Sans, sans-serif";
+  for(let v=x0; v<=x1+1e-9; v+=nx.step){ctx.beginPath();ctx.moveTo(X(v),Tp);ctx.lineTo(X(v),Tp+ph);ctx.stroke(); ctx.textAlign="center"; ctx.fillText(fmt(v),X(v),Tp+ph+16);}
+  for(let v=y0; v<=y1+1e-9; v+=ny.step){ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(L+pw,Y(v));ctx.stroke(); ctx.textAlign="right"; ctx.fillText(fmt(v),L-6,Y(v)+4);}
+  ctx.strokeStyle="#1f2328"; ctx.strokeRect(L,Tp,pw,ph);
+  ctx.fillStyle="#1f2328"; ctx.font="12px IBM Plex Sans, sans-serif"; ctx.textAlign="center";
+  ctx.fillText("T (°C)", L+pw/2, H-8);
+  ctx.save(); ctx.translate(14,Tp+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(S.chart==="E"?"E (mV)":"φ (µV/°C)",0,0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(L,Tp,pw,ph); ctx.clip();
+  lines.forEach(l=>{ctx.strokeStyle=l.col;ctx.setLineDash(l.dash||[]);ctx.lineWidth=1.6;ctx.beginPath();l.pts.forEach((q,i)=>i?ctx.lineTo(X(q[0]),Y(q[1])):ctx.moveTo(X(q[0]),Y(q[1])));ctx.stroke();});
+  ctx.setLineDash([]);
+  series.forEach(s=>{
+    if(s.pts.length>1){ const sp=[...s.pts].sort((u,v)=>u[0]-v[0]); ctx.strokeStyle=s.col; ctx.globalAlpha=.55; ctx.lineWidth=1.4; ctx.beginPath(); sp.forEach((q,i)=>i?ctx.lineTo(X(q[0]),Y(q[1])):ctx.moveTo(X(q[0]),Y(q[1]))); ctx.stroke(); ctx.globalAlpha=1; }
+    s.pts.forEach(q=>{ctx.fillStyle="#fff";ctx.strokeStyle=s.col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(q[0]),Y(q[1]),3.6,0,7);ctx.fill();ctx.stroke();});
+  });
+  ctx.restore();
+  let lg=`<span><i style="background:var(--heat)"></i>încălzire</span><span><i style="background:var(--cool)"></i>răcire</span>`;
+  if(theory) lg+=`<span><i style="background:repeating-linear-gradient(90deg,var(--theory) 0 6px,transparent 6px 10px)"></i>teoretic (${TC[S.tc].src})</span>`;
+  if(fit && S.chart==="E") lg+=`<span><i style="background:repeating-linear-gradient(90deg,#888 0 2px,transparent 2px 5px)"></i>regresie liniară</span>`;
+  $("legend").innerHTML=lg;
+}
+function getCss(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function nice(lo,hi,n){ if(hi-lo<1e-9){hi=lo+1;} const raw=(hi-lo)/n, mag=Math.pow(10,Math.floor(Math.log10(raw))); const r=raw/mag; const st=(r<=1?1:r<=2?2:r<=2.5?2.5:r<=5?5:10)*mag; return {lo:Math.floor(lo/st)*st, hi:Math.ceil(hi/st)*st, step:st}; }
+function fmt(v){ const a=Math.abs(v); return (Math.abs(v)<1e-9?"0":a>=100?v.toFixed(0):a>=10?v.toFixed(0):a>=1?v.toFixed(1):v.toFixed(2)); }
+
+// ---------- UI ----------
+function seg(id, cb){ $(id).addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; [...$(id).children].forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset.v);}); }
+function hasData(){return S.heat.length+S.cool.length>0}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),2200);}
+function resetRun(keepTc){
+  Object.assign(S,{t:0,Th:T_ROOM,T:T_ROOM,Ttc:T_ROOM,Tth:T_ROOM,heated:false,heat:[],cool:[],on:false,lastMark:null,peak:T_ROOM});
+  $("pwr").classList.remove("on"); $("pwr").textContent="Oprit";
+  renderTable(); drawChart();
+}
+$("tcSel").addEventListener("change",e=>{
+  S.tc=e.target.value; const p=TC[S.tc];
+  $("wireA").textContent=p.wires;
+  if(hasData()) toast("Termocuplu schimbat – tabelul a fost golit.");
+  resetRun();
+  const auto={K:10,FeCo:10,CuCo:10,CuFe:5,PtRh:2}[S.tc]; setRange(auto);
+});
+function setRange(v){S.range=+v; [...$("rangeSeg").children].forEach(x=>x.classList.toggle("on",+x.dataset.v===S.range)); buildScale();}
+seg("coldSeg",v=>{
+  S.cold=v; $("ice").style.display=v==="ice"?"":"none";
+  $("coldLabel").textContent=v==="ice"?"gheață + apă, 0 °C":"aer, camera 20 °C";
+  $("coldBox").querySelector("rect").setAttribute("fill",v==="ice"?"#eaf3fb":"#f7f5ef");
+  if(hasData()){toast("Montaj schimbat – tabelul a fost golit."); resetRun();}
+});
+seg("speedSeg",v=>S.speed=+v);
+seg("rangeSeg",v=>{S.range=+v;buildScale();});
+$("volt").addEventListener("input",e=>{S.V=+e.target.value;$("voltVal").textContent=S.V+" V";});
+$("pwr").addEventListener("click",()=>{
+  S.on=!S.on; if(S.on){ if(S.V===0) toast("Atenție: autotransformatorul este la 0 V – cuptorul nu se încălzește."); else S.heated=true; }
+  $("pwr").classList.toggle("on",S.on); $("pwr").textContent=S.on?"Pornit":"Oprit";
+});
+$("volt").addEventListener("change",()=>{ if(S.on && S.V>0) S.heated=true; });
+seg("polSeg",v=>{
+  S.rev = v==="1";
+  $("cuL").setAttribute("d", S.rev?"M445 232 L445 300 L590 300 L590 150":"M445 232 L445 300 L520 300 L520 150");
+  $("cuR").setAttribute("d", S.rev?"M465 232 L465 290 L520 290 L520 150":"M465 232 L465 290 L590 290 L590 150");
+  drawChart();
+});
+$("readBtn").addEventListener("click",()=>record(false));
+$("undoBtn").addEventListener("click",()=>{
+  const lh=S.heat.at(-1), lc=S.cool.at(-1);
+  if(!lh&&!lc) return;
+  if(lc && (!lh || lc.t>lh.t)) S.cool.pop(); else S.heat.pop();
+  renderTable(); drawChart();
+});
+$("autoChk").addEventListener("change",e=>{S.auto=e.target.checked; S.lastMark=null;});
+$("stepSel").addEventListener("change",e=>{S.step=+e.target.value; S.lastMark=null;});
+$("resetBtn").addEventListener("click",()=>{resetRun(); toast("Experiment reluat: cuptorul este la temperatura camerei.");});
+$("copyBtn").addEventListener("click",async()=>{
+  const s=csv(); const box=$("csvBox"); box.value=s;
+  try{ await navigator.clipboard.writeText(s); toast("Datele au fost copiate – lipește-le în Excel."); box.style.display="none"; }
+  catch(e){ box.style.display="block"; box.select(); toast("Copiază manual textul din caseta de mai jos."); }
+});
+seg("chartTabs",v=>{S.chart=v;drawChart();});
+["theoryChk","fitChk"].forEach(id=>$(id).addEventListener("change",drawChart));
+$("resChk").addEventListener("change",renderResults);
+window.addEventListener("resize",drawChart);
+
+// ---------- Bucla ----------
+let last=performance.now();
+function loop(now){
+  let dtReal=Math.min(0.1,(now-last)/1000); last=now;
+  let simDt=dtReal*S.speed; const h=0.05;
+  while(simDt>0){const d=Math.min(h,simDt); step(d); simDt-=d; autoCheck();}
+  renderApparatus();
+  requestAnimationFrame(loop);
+}
+buildStatic(); renderTable(); drawChart();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
